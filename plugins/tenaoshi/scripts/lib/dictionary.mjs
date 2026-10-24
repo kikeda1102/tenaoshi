@@ -24,7 +24,7 @@ export const personalDictionaryPath = () => {
 const readDictionary = (path) => dictionarySchema.parse(JSON.parse(readFileSync(path, "utf8"))).entries;
 
 /**
- * 個人の辞書を読む。ないときは空、壊れているときは警告を返して既定の辞書だけで点検を続ける。
+ * 個人の辞書を読む。ないときは空、壊れているときは警告を返してデフォルトの辞書だけで点検を続ける。
  */
 const readPersonalDictionary = (path) => {
   if (!existsSync(path)) {
@@ -33,7 +33,7 @@ const readPersonalDictionary = (path) => {
   try {
     return { entries: readDictionary(path), warning: null };
   } catch (error) {
-    return { entries: [], warning: `${path} を読めなかったため、既定の辞書だけで点検しました（${error.message}）` };
+    return { entries: [], warning: `${path} を読めなかったため、デフォルトの辞書だけで点検しました（${error.message}）` };
   }
 };
 
@@ -53,7 +53,7 @@ const writeOnce = (dir, name, content) => {
 const hashOf = (content) => createHash("sha256").update(content).digest("hex").slice(0, HASH_LENGTH);
 
 /**
- * ai-words-ja の dictionaryPath は1つのパスしか受け取らないため、既定の辞書と個人の辞書を結合したファイルと、
+ * ai-words-ja の dictionaryPath は1つのパスしか受け取らないため、デフォルトの辞書と個人の辞書を結合したファイルと、
  * それを指す textlint の設定ファイルを作り、設定ファイルのパスを返す。
  */
 export const prepareConfig = ({ pluginRoot, dataDir }) => {

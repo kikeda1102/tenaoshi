@@ -13,7 +13,7 @@ AI が書く日本語に登場しやすい不自然な表現を、Claude Code �
 - 見つかった表現は、避ける理由と言い換え例を添えて Claude に伝えます。書き込みは止めません
 - 判定には [textlint](https://github.com/textlint/textlint) と [textlint-rule-preset-ai-words-ja](https://github.com/p1ass/textlint-rule-preset-ai-words-ja) を使います
 
-既定の辞書には次の表現が入っています。
+デフォルトの辞書には次の表現が入っています。
 
 - 「静かに」を「壊れる」「止まる」などに付けたたとえ（「静かに閉める」のような普通の用法は対象外です）
 - 「効く」（「効きます」「効かない」などの活用形を含みます）
@@ -56,7 +56,7 @@ tenaoshi: AI が書く日本語に多い表現を見つけました。
 
 ## 個人の辞書
 
-`~/.config/tenaoshi/dictionary.json` に、避けたい表現を足せます（`XDG_CONFIG_HOME` を設定している場合は `$XDG_CONFIG_HOME/tenaoshi/dictionary.json`）。既定の辞書と合わせて点検します。プラグインの外に置くので、更新しても消えません。
+`~/.config/tenaoshi/dictionary.json` に、避けたい表現を足せます（`XDG_CONFIG_HOME` を設定している場合は `$XDG_CONFIG_HOME/tenaoshi/dictionary.json`）。デフォルトの辞書と合わせて点検します。プラグインの外に置くので、更新しても消えません。
 
 Claude Code に「この表現は今後使わないで」のように伝えると、tenaoshi のスキルが理由と言い換え例を付けてこの辞書に追記します。自分で書く場合の形式は次のとおりです。
 
@@ -73,7 +73,7 @@ Claude Code に「この表現は今後使わないで」のように伝える�
 
 - `message` は、指摘のときに Claude に伝える文です
 - `tokens` は、形態素ごとの条件の並びです。書き方は [textlint-rule-preset-ai-words-ja の辞書ファイルの説明](https://github.com/p1ass/textlint-rule-preset-ai-words-ja#辞書ファイルの書き方) を参照してください
-- 辞書の JSON が壊れている場合は、既定の辞書だけで点検し、そのことを画面に表示します
+- 辞書の JSON が壊れている場合は、デフォルトの辞書だけで点検し、そのことを画面に表示します
 
 ## 更新と削除
 

@@ -14,7 +14,7 @@ Claude Code がファイルに書き込むたびに、hook が新しく書いた
   - NG: 「AI が書く日本語に出やすい表現」「エラーが出る」「設定が効く」
   - OK: 「AI が書く日本語に登場しやすい表現」「エラーになる」「エラーが起こる」「設定が反映される」
 - 辞書は2つある
-  - 既定の辞書: `${CLAUDE_PLUGIN_ROOT}/dictionary.json`
+  - デフォルトの辞書: `${CLAUDE_PLUGIN_ROOT}/dictionary.json`
   - 個人の辞書: `~/.config/tenaoshi/dictionary.json`（`XDG_CONFIG_HOME` を設定していれば `$XDG_CONFIG_HOME/tenaoshi/dictionary.json`）
 
 ## hook から指摘を受けたとき

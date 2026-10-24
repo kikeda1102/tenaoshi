@@ -174,7 +174,7 @@ describe("個人の辞書", () => {
     return path;
   };
 
-  it("既定の辞書と合わせて点検する", () => {
+  it("デフォルトの辞書と合わせて点検する", () => {
     const workspace = makeWorkspace();
     writePersonalDictionary(
       workspace,
@@ -186,13 +186,13 @@ describe("個人の辞書", () => {
     assert.match(output.reason, /「効く」/);
   });
 
-  it("壊れていれば既定の辞書だけで点検し、利用者に知らせる", () => {
+  it("壊れていればデフォルトの辞書だけで点検し、利用者に知らせる", () => {
     const workspace = makeWorkspace();
     writePersonalDictionary(workspace, "{ broken");
     const content = "設定が効く。\n";
     const output = runHook(workspace, writeInput(writeFile(workspace, "q.md", content), content));
     assert.match(output.reason, /「効く」/);
-    assert.match(output.systemMessage, /既定の辞書だけで点検しました/);
+    assert.match(output.systemMessage, /デフォルトの辞書だけで点検しました/);
   });
 
   it("個人の辞書そのものへの書き込みは点検しない", () => {
