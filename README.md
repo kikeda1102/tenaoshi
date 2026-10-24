@@ -84,7 +84,7 @@ claude plugin uninstall tenaoshi@tenaoshi
 
 ## 動かないとき
 
-- 依存パッケージが入っていない場合、tenaoshi は何も指摘せずに書き込みを通します。`claude plugin list` で tenaoshi に注意書きが出ていないかを確かめてください
+- 依存パッケージが入っていない場合、tenaoshi は何も指摘せずに書き込みを通します。`claude plugin list` で tenaoshi に注意書きが表示されていないかを確かめてください
 - Node.js が見つからない場合は、書き込みのたびに hook のエラーが表示されます。書き込み自体は止まりません
 - 点検の途中で起きたエラーを表示するには、環境変数 `TENAOSHI_DEBUG=1` を設定して Claude Code を起動します
 

@@ -210,12 +210,12 @@ describe("対象外と異常な入力", () => {
     assert.equal(runHook(workspace, writeInput(join(pluginRoot, "dictionary.json"), content)), null);
   });
 
-  it("形の違う入力では何も出さずに終わる", () => {
+  it("形の違う入力では何も出力せずに終わる", () => {
     const workspace = makeWorkspace();
     assert.equal(runHook(workspace, { tool_name: "Write", tool_input: "壊れた入力" }), null);
   });
 
-  it("依存パッケージがなければ何も出さずに終わる", () => {
+  it("依存パッケージがなければ何も出力せずに終わる", () => {
     const workspace = makeWorkspace();
     const copiedRoot = join(workspace.dir, "plugin");
     const copiedScripts = join(copiedRoot, "scripts");
