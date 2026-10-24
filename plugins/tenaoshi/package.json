@@ -1,0 +1,19 @@
+{
+  "name": "tenaoshi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Claude Code が書き込んだ日本語のうち、AI が書く文章に出やすい表現を点検する hook",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "textlint": "15.8.0",
+    "textlint-rule-preset-ai-words-ja": "1.2.1",
+    "zod": "4.6.7"
+  }
+}

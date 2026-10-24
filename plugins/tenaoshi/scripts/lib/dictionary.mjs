@@ -1,0 +1,74 @@
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { z } from "zod";
+
+const dictionarySchema = z.looseObject({
+  entries: z.array(
+    z.looseObject({
+      message: z.string(),
+      tokens: z.array(z.record(z.string(), z.unknown())).min(1),
+    }),
+  ),
+});
+
+const HASH_LENGTH = 16;
+
+/** プラグインの更新で消えないよう、個人の辞書はプラグインの外に置く。 */
+export const personalDictionaryPath = () => {
+  const configHome = process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
+  return join(configHome, "tenaoshi", "dictionary.json");
+};
+
+const readDictionary = (path) => dictionarySchema.parse(JSON.parse(readFileSync(path, "utf8"))).entries;
+
+/**
+ * 個人の辞書を読む。ないときは空、壊れているときは警告を返して既定の辞書だけで点検を続ける。
+ */
+const readPersonalDictionary = (path) => {
+  if (!existsSync(path)) {
+    return { entries: [], warning: null };
+  }
+  try {
+    return { entries: readDictionary(path), warning: null };
+  } catch (error) {
+    return { entries: [], warning: `${path} を読めなかったため、既定の辞書だけで点検しました（${error.message}）` };
+  }
+};
+
+/**
+ * 同じ内容のファイルがなければ書く。並行して動く hook が書きかけのファイルを読まないよう、別名で書いてから置き換える。
+ */
+const writeOnce = (dir, name, content) => {
+  const path = join(dir, name);
+  if (!existsSync(path)) {
+    const temporaryPath = `${path}.${process.pid}.tmp`;
+    writeFileSync(temporaryPath, content);
+    renameSync(temporaryPath, path);
+  }
+  return path;
+};
+
+const hashOf = (content) => createHash("sha256").update(content).digest("hex").slice(0, HASH_LENGTH);
+
+/**
+ * ai-words-ja の dictionaryPath は1つのパスしか受け取らないため、既定の辞書と個人の辞書を結合したファイルと、
+ * それを指す textlint の設定ファイルを作り、設定ファイルのパスを返す。
+ */
+export const prepareConfig = ({ pluginRoot, dataDir }) => {
+  const defaultEntries = readDictionary(join(pluginRoot, "dictionary.json"));
+  const personal = readPersonalDictionary(personalDictionaryPath());
+  const dictionaryContent = JSON.stringify({ entries: [...defaultEntries, ...personal.entries] });
+
+  const outputDir = join(dataDir || tmpdir(), "tenaoshi");
+  mkdirSync(outputDir, { recursive: true });
+  const dictionaryPath = writeOnce(outputDir, `dictionary-${hashOf(dictionaryContent)}.json`, dictionaryContent);
+
+  const config = JSON.parse(readFileSync(join(pluginRoot, ".textlintrc.json"), "utf8"));
+  config.rules["preset-ai-words-ja"]["no-ai-words"].dictionaryPath = dictionaryPath;
+  const configContent = JSON.stringify(config);
+  const configPath = writeOnce(outputDir, `textlintrc-${hashOf(configContent)}.json`, configContent);
+
+  return { configPath, warning: personal.warning };
+};

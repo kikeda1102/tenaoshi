@@ -1,0 +1,233 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const scriptPath = join(pluginRoot, "scripts", "check.mjs");
+
+const makeWorkspace = () => {
+  const dir = mkdtempSync(join(tmpdir(), "tenaoshi-test-"));
+  return {
+    dir,
+    configHome: join(dir, "config"),
+    dataDir: join(dir, "data"),
+  };
+};
+
+const runHook = (workspace, input) => {
+  const result = spawnSync("node", [scriptPath], {
+    input: JSON.stringify(input),
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      CLAUDE_PLUGIN_ROOT: pluginRoot,
+      CLAUDE_PLUGIN_DATA: workspace.dataDir,
+      XDG_CONFIG_HOME: workspace.configHome,
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout === "" ? null : JSON.parse(result.stdout);
+};
+
+const writeFile = (workspace, name, content) => {
+  const path = join(workspace.dir, name);
+  writeFileSync(path, content);
+  return path;
+};
+
+const writeInput = (filePath, content) => ({ tool_name: "Write", tool_input: { file_path: filePath, content } });
+
+describe("Write", () => {
+  it("新しいファイルでは全体を点検する", () => {
+    const workspace = makeWorkspace();
+    const content = "この設定が効く。\n正本はここに置く。\n";
+    const output = runHook(workspace, writeInput(writeFile(workspace, "new.md", content), content));
+    assert.equal(output.decision, "block");
+    assert.match(output.reason, /new\.md:1「この設定が効く。」/);
+    assert.match(output.reason, /new\.md:2「正本はここに置く。」/);
+  });
+
+  it("普通の用法と似た語は指摘しない", () => {
+    const workspace = makeWorkspace();
+    const content = "ドアを静かに閉める。\n効率がよい。\n有効にする。\n確認するだけです。\n";
+    assert.equal(runHook(workspace, writeInput(writeFile(workspace, "ok.md", content), content)), null);
+  });
+
+  it("比喩の「静かに」と文末の「だけ。」を指摘する", () => {
+    const workspace = makeWorkspace();
+    const content = "設定が静かに壊れる。\n警告は静かに無視される。\n確認するだけ。\n";
+    const output = runHook(workspace, writeInput(writeFile(workspace, "metaphor.md", content), content));
+    assert.equal(output.reason.match(/^- /gm).length, 3);
+  });
+
+  it("コミット済みのファイルでは、もとからある指摘を除く", () => {
+    const workspace = makeWorkspace();
+    const git = (...args) => execFileSync("git", ["-C", workspace.dir, ...args], { stdio: "ignore" });
+    const path = writeFile(workspace, "tracked.md", "もとの設定が効く。\n");
+    git("init", "-q");
+    git("-c", "user.name=test", "-c", "user.email=test@example.com", "add", ".");
+    git("-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-q", "-m", "init");
+    const content = "もとの設定が効く。\n新しい正本を置く。\n";
+    writeFileSync(path, content);
+    const output = runHook(workspace, writeInput(path, content));
+    assert.doesNotMatch(output.reason, /もとの設定/);
+    assert.match(output.reason, /tracked\.md:2「新しい正本を置く。」/);
+  });
+
+  it("書き換え前の中身が結果にあれば、それと比べる", () => {
+    const workspace = makeWorkspace();
+    const content = "前回の設定が効く。\n新しい正本を置く。\n";
+    const output = runHook(workspace, {
+      ...writeInput(writeFile(workspace, "overwrite.md", content), content),
+      tool_response: { type: "update", originalFile: "前回の設定が効く。\n" },
+    });
+    assert.equal(output.reason.match(/^- /gm).length, 1);
+    assert.match(output.reason, /overwrite\.md:2「新しい正本を置く。」/);
+  });
+
+  it("日本語がなければ何も出さない", () => {
+    const workspace = makeWorkspace();
+    const content = "const x = 1;\n";
+    assert.equal(runHook(workspace, writeInput(writeFile(workspace, "a.ts", content), content)), null);
+  });
+
+  it("コードのコメントも点検する", () => {
+    const workspace = makeWorkspace();
+    const content = "// この設定が効く\nconst x = 1;\n";
+    const output = runHook(workspace, writeInput(writeFile(workspace, "a.ts", content), content));
+    assert.match(output.reason, /a\.ts:1/);
+  });
+});
+
+describe("Edit と MultiEdit", () => {
+  it("old_string にあった指摘は除き、ファイルでの行番号を示す", () => {
+    const workspace = makeWorkspace();
+    const path = writeFile(workspace, "edit.md", "一行目。\n設定が効く。正本も置く。\n");
+    const output = runHook(workspace, {
+      tool_name: "Edit",
+      tool_input: { file_path: path, old_string: "設定が効く。", new_string: "設定が効く。正本も置く。" },
+    });
+    assert.equal(output.reason.match(/^- /gm).length, 1);
+    assert.match(output.reason, /edit\.md:2/);
+    assert.match(output.reason, /「正本」/);
+  });
+
+  it("指摘が増えなければ何も出さない", () => {
+    const workspace = makeWorkspace();
+    const path = writeFile(workspace, "same.md", "設定が効く。と書いた。\n");
+    const output = runHook(workspace, {
+      tool_name: "Edit",
+      tool_input: { file_path: path, old_string: "設定が効く。", new_string: "設定が効く。と書いた。" },
+    });
+    assert.equal(output, null);
+  });
+
+  it("MultiEdit はそれぞれの置き換えを点検する", () => {
+    const workspace = makeWorkspace();
+    const path = writeFile(workspace, "multi.md", "A は効く。\nB は正本。\n");
+    const output = runHook(workspace, {
+      tool_name: "MultiEdit",
+      tool_input: {
+        file_path: path,
+        edits: [
+          { old_string: "A", new_string: "A は効く。" },
+          { old_string: "B", new_string: "B は正本。" },
+        ],
+      },
+    });
+    assert.equal(output.reason.match(/^- /gm).length, 2);
+  });
+});
+
+describe("NotebookEdit", () => {
+  it("new_source を点検する", () => {
+    const workspace = makeWorkspace();
+    const path = writeFile(workspace, "a.ipynb", "{}");
+    const output = runHook(workspace, {
+      tool_name: "NotebookEdit",
+      tool_input: { notebook_path: path, new_source: "# 設定が効く" },
+    });
+    assert.match(output.reason, /a\.ipynb「/);
+  });
+
+  it("セルの削除では何も出さない", () => {
+    const workspace = makeWorkspace();
+    const path = writeFile(workspace, "b.ipynb", "{}");
+    const output = runHook(workspace, {
+      tool_name: "NotebookEdit",
+      tool_input: { notebook_path: path, cell_id: "x", edit_mode: "delete" },
+    });
+    assert.equal(output, null);
+  });
+});
+
+describe("個人の辞書", () => {
+  const writePersonalDictionary = (workspace, content) => {
+    const dir = join(workspace.configHome, "tenaoshi");
+    mkdirSync(dir, { recursive: true });
+    const path = join(dir, "dictionary.json");
+    writeFileSync(path, content);
+    return path;
+  };
+
+  it("既定の辞書と合わせて点検する", () => {
+    const workspace = makeWorkspace();
+    writePersonalDictionary(
+      workspace,
+      JSON.stringify({ entries: [{ message: "「醸成」は避けます。", tokens: [{ pos: "名詞", basic_form: "醸成" }] }] }),
+    );
+    const content = "文化を醸成する。\n設定が効く。\n";
+    const output = runHook(workspace, writeInput(writeFile(workspace, "p.md", content), content));
+    assert.match(output.reason, /「醸成」は避けます。/);
+    assert.match(output.reason, /「効く」/);
+  });
+
+  it("壊れていれば既定の辞書だけで点検し、利用者に知らせる", () => {
+    const workspace = makeWorkspace();
+    writePersonalDictionary(workspace, "{ broken");
+    const content = "設定が効く。\n";
+    const output = runHook(workspace, writeInput(writeFile(workspace, "q.md", content), content));
+    assert.match(output.reason, /「効く」/);
+    assert.match(output.systemMessage, /既定の辞書だけで点検しました/);
+  });
+
+  it("個人の辞書そのものへの書き込みは点検しない", () => {
+    const workspace = makeWorkspace();
+    const content = JSON.stringify({ entries: [{ message: "「効く」は避けます。", tokens: [{ basic_form: "効く" }] }] });
+    const path = writePersonalDictionary(workspace, content);
+    assert.equal(runHook(workspace, writeInput(path, content)), null);
+  });
+});
+
+describe("対象外と異常な入力", () => {
+  it("プラグイン自身のフォルダは点検しない", () => {
+    const workspace = makeWorkspace();
+    const content = "設定が効く。\n";
+    assert.equal(runHook(workspace, writeInput(join(pluginRoot, "dictionary.json"), content)), null);
+  });
+
+  it("形の違う入力では何も出さずに終わる", () => {
+    const workspace = makeWorkspace();
+    assert.equal(runHook(workspace, { tool_name: "Write", tool_input: "壊れた入力" }), null);
+  });
+
+  it("依存パッケージがなければ何も出さずに終わる", () => {
+    const workspace = makeWorkspace();
+    const copiedRoot = join(workspace.dir, "plugin");
+    const copiedScripts = join(copiedRoot, "scripts");
+    mkdirSync(copiedRoot);
+    execFileSync("cp", ["-R", join(pluginRoot, "scripts"), copiedRoot]);
+    const content = "設定が効く。\n";
+    const result = spawnSync("node", [join(copiedScripts, "check.mjs")], {
+      input: JSON.stringify(writeInput(writeFile(workspace, "r.md", content), content)),
+      encoding: "utf8",
+      env: { ...process.env, CLAUDE_PLUGIN_ROOT: join(workspace.dir, "plugin") },
+    });
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout, "");
+  });
+});

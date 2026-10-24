@@ -1,0 +1,10 @@
+{
+  "rules": {
+    "preset-ai-words-ja": {
+      "no-ai-words": {
+        "dictionaryPath": "./dictionary.json",
+        "dictionaryMode": "override"
+      }
+    }
+  }
+}
