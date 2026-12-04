@@ -165,6 +165,29 @@ describe("NotebookEdit", () => {
   });
 });
 
+describe("くだけた「〜が出る」「〜が切れる」", () => {
+  // 汎用の「出る」の項目が同じ行を拾うため、出力の有無ではなく項目ごとの文言で確かめる
+  const casualMessages = [/「画面が出る」はくだけた言い方です。/, /「警告が出る」はくだけた言い方です。/, /「連携が切れる」はくだけた言い方です。/];
+
+  it("「画面が出る」「警告が出る」「連携が切れる」を指摘する", () => {
+    const workspace = makeWorkspace();
+    const content = "許可の前に警告の画面が出ます。\n警告が出ます。\nGoogle との連携が切れたため\n";
+    const output = runHook(workspace, writeInput(writeFile(workspace, "casual.md", content), content));
+    for (const message of casualMessages) {
+      assert.match(output.reason, message);
+    }
+  });
+
+  it("「表示される」や別の意味の「出る」「切れる」は指摘しない", () => {
+    const workspace = makeWorkspace();
+    const content = "警告の画面が表示されます。\n家を出ます。\n電池が切れました。\n";
+    const output = runHook(workspace, writeInput(writeFile(workspace, "plain.md", content), content));
+    for (const message of casualMessages) {
+      assert.doesNotMatch(output?.reason ?? "", message);
+    }
+  });
+});
+
 describe("個人の辞書", () => {
   const writePersonalDictionary = (workspace, content) => {
     const dir = join(workspace.configHome, "tenaoshi");
