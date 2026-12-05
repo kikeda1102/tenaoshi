@@ -188,6 +188,24 @@ describe("くだけた「〜が出る」「〜が切れる」", () => {
   });
 });
 
+describe("くだけた「スペースを打つ」", () => {
+  const casualMessage = /「スペースを打つ」はくだけた言い方です。/g;
+
+  it("「打ちます」「打って」「打つと」の活用形を指摘する", () => {
+    const workspace = makeWorkspace();
+    const content = "スペースを打ちます。\nスペースを打ってから確定します。\nスペースを打つと区切れます。\n";
+    const output = runHook(workspace, writeInput(writeFile(workspace, "space.md", content), content));
+    assert.equal(output.reason.match(casualMessage).length, 3);
+  });
+
+  it("「入力する」やスペース以外を打つ文は指摘しない", () => {
+    const workspace = makeWorkspace();
+    const content = "スペースを入力します。\n釘を打ちます。\n";
+    const output = runHook(workspace, writeInput(writeFile(workspace, "space-plain.md", content), content));
+    assert.doesNotMatch(output?.reason ?? "", casualMessage);
+  });
+});
+
 describe("個人の辞書", () => {
   const writePersonalDictionary = (workspace, content) => {
     const dir = join(workspace.configHome, "tenaoshi");
