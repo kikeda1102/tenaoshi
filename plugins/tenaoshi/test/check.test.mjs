@@ -206,6 +206,24 @@ describe("くだけた「スペースを打つ」", () => {
   });
 });
 
+describe("曖昧な「〜まで移る」", () => {
+  const vagueMessage = /「〜まで移る」は、画面やページの中で表示する場所が変わることを表すには曖昧です。/g;
+
+  it("「移る」「移ります」「移って」の活用形を指摘する", () => {
+    const workspace = makeWorkspace();
+    const content = "押すとそこまで移る。\n下の節まで移ります。\n一覧まで移ってから開きます。\n";
+    const output = runHook(workspace, writeInput(writeFile(workspace, "move.md", content), content));
+    assert.equal(output.reason.match(vagueMessage).length, 3);
+  });
+
+  it("「遷移する」や「まで」の付かない「移る」は指摘しない", () => {
+    const workspace = makeWorkspace();
+    const content = "押すとそこまで遷移します。\n別のチームに移ります。\n";
+    const output = runHook(workspace, writeInput(writeFile(workspace, "move-plain.md", content), content));
+    assert.doesNotMatch(output?.reason ?? "", vagueMessage);
+  });
+});
+
 describe("個人の辞書", () => {
   const writePersonalDictionary = (workspace, content) => {
     const dir = join(workspace.configHome, "tenaoshi");
