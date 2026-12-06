@@ -290,3 +290,21 @@ describe("対象外と異常な入力", () => {
     assert.equal(result.stdout, "");
   });
 });
+
+describe("依頼の「〜してください」に付けた「？」", () => {
+  const requestMessage = /「〜してください」は依頼の文なので、後ろに「？」を付けると不自然です。/g;
+
+  it("全角と半角の「？」を指摘する", () => {
+    const workspace = makeWorkspace();
+    const content = "どちらかのボタンを押してください？\n書き終えたら教えてください?\n";
+    const output = runHook(workspace, writeInput(writeFile(workspace, "request.md", content), content));
+    assert.equal(output.reason.match(requestMessage).length, 2);
+  });
+
+  it("句点で終える依頼や問いの文は指摘しない", () => {
+    const workspace = makeWorkspace();
+    const content = "どちらかのボタンを押してください。\nどちらにしますか？\n";
+    const output = runHook(workspace, writeInput(writeFile(workspace, "request-plain.md", content), content));
+    assert.doesNotMatch(output?.reason ?? "", requestMessage);
+  });
+});
