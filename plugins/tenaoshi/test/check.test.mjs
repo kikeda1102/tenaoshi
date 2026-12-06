@@ -206,19 +206,19 @@ describe("くだけた「スペースを打つ」", () => {
   });
 });
 
-describe("曖昧な「〜まで移る」", () => {
-  const vagueMessage = /「〜まで移る」は、画面やページの中で表示する場所が変わることを表すには曖昧です。/g;
+describe("曖昧な「移る」", () => {
+  const vagueMessage = /「移る」は何が起きるのかが曖昧です。/g;
 
-  it("「移る」「移ります」「移って」の活用形を指摘する", () => {
+  it("「移る」「移ります」「移って」の活用形と、「まで」の付かない使い方を指摘する", () => {
     const workspace = makeWorkspace();
-    const content = "押すとそこまで移る。\n下の節まで移ります。\n一覧まで移ってから開きます。\n";
+    const content = "押すとそこまで移る。\n別のチームに移ります。\n一覧まで移ってから開きます。\n";
     const output = runHook(workspace, writeInput(writeFile(workspace, "move.md", content), content));
     assert.equal(output.reason.match(vagueMessage).length, 3);
   });
 
-  it("「遷移する」や「まで」の付かない「移る」は指摘しない", () => {
+  it("「遷移する」「移動する」「移籍する」は指摘しない", () => {
     const workspace = makeWorkspace();
-    const content = "押すとそこまで遷移します。\n別のチームに移ります。\n";
+    const content = "押すとそこまで遷移します。\n別のチームに移動します。\n別のチームに移籍します。\n";
     const output = runHook(workspace, writeInput(writeFile(workspace, "move-plain.md", content), content));
     assert.doesNotMatch(output?.reason ?? "", vagueMessage);
   });
