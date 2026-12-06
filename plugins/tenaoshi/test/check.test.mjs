@@ -224,6 +224,24 @@ describe("曖昧な「移る」", () => {
   });
 });
 
+describe("不自然な「〜まで入っている」", () => {
+  const vagueMessage = /「〜まで入っている」は、作業がどこまで済んだかを表すには不自然です。/g;
+
+  it("「入っています」「入った」「入る」の活用形を指摘する", () => {
+    const workspace = makeWorkspace();
+    const content = "画面と仕組みまで入っています。\n送信まで入った。\n下書きまで入る。\n";
+    const output = runHook(workspace, writeInput(writeFile(workspace, "done.md", content), content));
+    assert.equal(output.reason.match(vagueMessage).length, 3);
+  });
+
+  it("「導入済み」や「まで」の付かない「入る」は指摘しない", () => {
+    const workspace = makeWorkspace();
+    const content = "画面と仕組みまで導入済みです。\n部屋に入ります。\n";
+    const output = runHook(workspace, writeInput(writeFile(workspace, "done-plain.md", content), content));
+    assert.doesNotMatch(output?.reason ?? "", vagueMessage);
+  });
+});
+
 describe("個人の辞書", () => {
   const writePersonalDictionary = (workspace, content) => {
     const dir = join(workspace.configHome, "tenaoshi");
