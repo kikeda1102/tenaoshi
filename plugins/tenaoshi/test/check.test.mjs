@@ -242,6 +242,24 @@ describe("不自然な「〜まで入っている」", () => {
   });
 });
 
+describe("あいまいな「動き」", () => {
+  const vagueMessage = /ソフトウェアの振る舞いを「動き」と呼ぶのは、何を指すのかがあいまいです。/g;
+
+  it("「動き」を指摘する", () => {
+    const workspace = makeWorkspace();
+    const content = "気になる動きがあれば教えてください。\n画面の動きを確かめます。\n";
+    const output = runHook(workspace, writeInput(writeFile(workspace, "motion.md", content), content));
+    assert.equal(output.reason.match(vagueMessage).length, 2);
+  });
+
+  it("「動く」や「動作」は指摘しない", () => {
+    const workspace = makeWorkspace();
+    const content = "見本のサイトで動かしました。\n送信の動作を確かめます。\n";
+    const output = runHook(workspace, writeInput(writeFile(workspace, "motion-plain.md", content), content));
+    assert.doesNotMatch(output?.reason ?? "", vagueMessage);
+  });
+});
+
 describe("個人の辞書", () => {
   const writePersonalDictionary = (workspace, content) => {
     const dir = join(workspace.configHome, "tenaoshi");
