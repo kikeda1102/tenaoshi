@@ -260,6 +260,35 @@ describe("あいまいな「動き」", () => {
   });
 });
 
+describe("何が起きるのかがわからない「ワークスペースを閉じる」", () => {
+  const vagueMessage = /ブランチを消すことを「閉じる」と書くと、何が起きるのかがわかりません。/g;
+
+  it("ワークスペース、ワークツリー、作業用のフォルダ、ブランチを「閉じる」文を指摘する", () => {
+    const workspace = makeWorkspace();
+    const lines = [
+      "作業が終わったらワークスペースを閉じます。",
+      "ワークスペースも閉じておきます。",
+      "ワークツリーを閉じました。",
+      "作業ツリーは閉じてください。",
+      "作業フォルダーを閉じた。",
+      "作業用フォルダを閉じます。",
+      "作業用のフォルダを閉じてから報告します。",
+      "ブランチが閉じられた。",
+    ];
+    const content = `${lines.join("\n")}\n`;
+    const output = runHook(workspace, writeInput(writeFile(workspace, "workspace.md", content), content));
+    assert.equal(output.reason.match(vagueMessage).length, lines.length);
+  });
+
+  it("普通の「閉じる」や「削除する」は指摘しない", () => {
+    const workspace = makeWorkspace();
+    const content =
+      "ダイアログを閉じる。\nウィンドウを閉じます。\nIssue を閉じました。\nファイルツリーを閉じる。\nフォルダを閉じる。\nワークスペースを削除する。\n作業用のフォルダとブランチを削除する。\n";
+    const output = runHook(workspace, writeInput(writeFile(workspace, "workspace-plain.md", content), content));
+    assert.doesNotMatch(output?.reason ?? "", vagueMessage);
+  });
+});
+
 describe("個人の辞書", () => {
   const writePersonalDictionary = (workspace, content) => {
     const dir = join(workspace.configHome, "tenaoshi");
