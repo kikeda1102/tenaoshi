@@ -53,7 +53,7 @@ describe("Write", () => {
 
   it("普通の用法と似た語は指摘しない", () => {
     const workspace = makeWorkspace();
-    const content = "ドアを静かに閉める。\n効率がよい。\n有効にする。\n確認するだけです。\n";
+    const content = "ドアを静かに閉める。\n効率がよい。\n有効にする。\n内容を確認してから保存します。\n";
     assert.equal(runHook(workspace, writeInput(writeFile(workspace, "ok.md", content), content)), null);
   });
 
